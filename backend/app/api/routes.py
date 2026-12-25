@@ -249,12 +249,12 @@ async def scan_screenshot(file: UploadFile = File(...)):
                 mime_type=mime_type,
                 ocr_text=ocr_text,
             ),
-            timeout=28.0,
+            timeout=55.0,
         )
     except asyncio.TimeoutError:
         ai_output, ai_warning = (
             None,
-            "Gemini Vision timed out after 28s. Try a smaller screenshot or retry in a moment.",
+            "Gemini Vision timed out after 55s. Try a smaller screenshot or retry in a moment.",
         )
 
     combined_text = ocr_text

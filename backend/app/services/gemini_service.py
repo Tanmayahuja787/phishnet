@@ -109,15 +109,15 @@ def _sanitize_error(exc: Exception) -> str:
 
 def _optimize_image_for_vision(image_bytes: bytes, mime_type: str) -> Tuple[bytes, str]:
     """Resize oversized screenshots so Gemini Vision responds quickly without losing text clarity."""
-    if len(image_bytes) <= 450_000:
+    if len(image_bytes) <= 220_000:
         return image_bytes, mime_type
     try:
         img = Image.open(io.BytesIO(image_bytes))
         if img.mode not in ("RGB", "L"):
             img = img.convert("RGB")
-        img.thumbnail((1600, 1600))
+        img.thumbnail((1280, 1280))
         out = io.BytesIO()
-        img.save(out, format="JPEG", quality=85, optimize=True)
+        img.save(out, format="JPEG", quality=78, optimize=True)
         return out.getvalue(), "image/jpeg"
     except Exception:
         return image_bytes, mime_type
@@ -224,7 +224,7 @@ def analyze_screenshot_with_gemini(
             ],
             system_instruction=SYSTEM_INSTRUCTION,
             store=False,
-            timeout=25.0,
+            timeout=50.0,
         )
         return _validate_ai_output(interaction.output_text or ""), None
     except Exception as exc:
