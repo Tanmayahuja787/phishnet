@@ -26,7 +26,8 @@ COMPILED_INJECTION_RE = [
 
 URL_REGEX = re.compile(
     r"(?i)\b((?:https?://|www\.)[^\s<>\"'()]+|"
-    r"(?:[a-z0-9-]+\.)+(?:com|net|org|in|co|io|xyz|top|tk|ml|ga|cf|gq|info|biz|ru|cn|cc|vip|click|link|online|site|support|verify|secure|update|app)(?:/[^\s<>\"'()]*)?)"
+    r"(?:bit\.ly|tinyurl\.com|t\.co|goo\.gl|ow\.ly|is\.gd|buff\.ly|shorturl\.at|rb\.gy|cutt\.ly|rebrand\.ly|tiny\.cc|s\.id|t\.ly|wa\.me|t\.me)(?:/[^\s<>\"'()]*)?|"
+    r"(?:[a-z0-9-]+\.)+(?:com|net|org|in|co|io|xyz|top|tk|ml|ga|cf|gq|info|biz|ru|cn|cc|vip|click|link|online|site|support|verify|secure|update|app|shop|live|cfd|sbs|icu|work|buzz|rest|cyou|monster|loan|win|zip|mov|ly|gy|at|gl|me|uk|us|ca|au|de|pro|cloud|digital|club|store|vip|sbi)(?:/[^\s<>\"'()]*)?)"
 )
 
 PHONE_REGEX = re.compile(

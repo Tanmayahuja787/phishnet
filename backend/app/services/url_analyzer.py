@@ -110,14 +110,9 @@ def _extract_registered_domain(hostname: str) -> Tuple[str, str, int]:
     return domain, tld, sub_count
 
 
-def _detect_lookalike(hostname: str, domain: str) -> Optional[str]:
-    host_lower = hostname.lower()
-    domain_lower = domain.lower()
-    domain_label = domain_lower.split(".")[0] if domain_lower else ""
-
-    # Normalize common homoglyph substitutions
-    deleet = (
-        domain_label.replace("0", "o")
+def _deleet(value: str) -> str:
+    return (
+        value.replace("0", "o")
         .replace("1", "l")
         .replace("3", "e")
         .replace("4", "a")
@@ -125,6 +120,17 @@ def _detect_lookalike(hostname: str, domain: str) -> Optional[str]:
         .replace("rn", "m")
         .replace("vv", "w")
     )
+
+
+def _detect_lookalike(hostname: str, domain: str) -> Optional[str]:
+    host_lower = hostname.lower()
+    domain_lower = domain.lower()
+    domain_label = domain_lower.split(".")[0] if domain_lower else ""
+
+    # Normalize common homoglyph substitutions on full host, domain label, and tokens
+    deleet_host = _deleet(host_lower)
+    deleet_label = _deleet(domain_label)
+    host_tokens = [tok for tok in re.split(r"[.-]+", host_lower) if len(tok) >= 4]
 
     for brand, official_domains in KNOWN_BRANDS.items():
         if any(
@@ -137,15 +143,19 @@ def _detect_lookalike(hostname: str, domain: str) -> Optional[str]:
             off_label = off.split(".")[0]
             if len(off_label) < 3:
                 continue
-            # Brand name embedded in fake domain/subdomain (e.g. paypal-secure.xyz)
-            if off_label in host_lower and not host_lower.endswith("." + off):
+            # Brand name embedded in fake domain/subdomain (incl. leetspeak like paypa1-security-check.online)
+            if (off_label in host_lower or off_label in deleet_host) and not host_lower.endswith("." + off):
                 return brand
-            # Close edit distance typosquatting (e.g. paypa1.com, amaz0n.net)
+            # Close edit distance typosquatting on domain label or hyphenated tokens
             if len(domain_label) >= 4:
-                if _levenshtein(domain_label, off_label) == 1 or _levenshtein(deleet, off_label) == 1:
+                if _levenshtein(domain_label, off_label) == 1 or _levenshtein(deleet_label, off_label) == 1:
                     return brand
-                if deleet == off_label and domain_label != off_label:
+                if deleet_label == off_label and domain_label != off_label:
                     return brand
+            if len(off_label) >= 5:
+                for tok in host_tokens:
+                    if _levenshtein(tok, off_label) == 1 or _levenshtein(_deleet(tok), off_label) == 1:
+                        return brand
     return None
 
 

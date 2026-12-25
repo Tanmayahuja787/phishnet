@@ -105,12 +105,12 @@ async def _run_message_pipeline(payload: MessageScanRequest) -> ScanResult:
                 subject=cleaned_subject,
                 deterministic_summary=det_summary,
             ),
-            timeout=10.0,
+            timeout=18.0,
         )
     except asyncio.TimeoutError:
         ai_output, ai_warning = (
             None,
-            "Gemini AI timed out after 10s. Showing fast deterministic security heuristics instead.",
+            "Gemini AI timed out after 18s. Showing deterministic security heuristics instead.",
         )
 
     # 4. Safe fusion of deterministic + AI analysis

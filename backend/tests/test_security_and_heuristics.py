@@ -98,3 +98,38 @@ def test_url_analyzer_official_domain_safe():
     assert lookalike is None
     assert score < 30
     assert classification == Classification.SAFE
+
+
+def test_modern_scam_texts_are_flagged():
+    samples = [
+        "Dear customer, your electricity bill is overdue and power will be disconnected tonight at 9:30 PM. Call immediately on +91-9876543210.",
+        "Earn Rs. 5,000 per day with our simple part-time job! Like and subscribe on YouTube and join our Telegram task group.",
+        "Hi mom, this is my new number, I lost my phone and I'm stuck in an emergency. Can you send $300 urgently?",
+        "Your parcel is held at customs clearance. Update your delivery address at bit.ly/claim-now123.",
+    ]
+    for msg in samples:
+        res = analyze_text_heuristics(msg)
+        assert res["score"] >= 30, f"Missed scam: {msg} (score={res['score']})"
+
+
+def test_ai_scam_score_is_not_diluted_by_zero_heuristics():
+    ai_scam = GeminiStructuredOutput(
+        risk_score=84,
+        classification=Classification.HIGH_RISK,
+        confidence=0.92,
+        threat_type="Social Engineering",
+        summary="Subtle phishing pretext designed to extract money.",
+        indicators=[],
+        recommended_actions=[],
+    )
+    merged = merge_deterministic_and_ai(
+        det_score=0,
+        det_indicators=[],
+        det_breakdown=RiskBreakdown(),
+        det_impersonated=None,
+        ai_result=ai_scam,
+        prompt_injection_detected=False,
+        has_urls=False,
+    )
+    assert merged["risk_score"] == 84
+    assert merged["classification"] == Classification.HIGH_RISK

@@ -15,63 +15,108 @@ from app.security.sanitizer import detect_prompt_injection, extract_phones, extr
 PATTERN_RULES: List[Tuple[str, str, str, Severity, int, str]] = [
     # Urgency & threats
     (
-        r"\b(urgent|immediately|act now|right now|within \d+ (?:hours?|hrs?|minutes?|mins?)|last warning|final notice|expires? (?:today|soon|in \d+))\b",
+        r"\b(urgent|immediately|act now|right now|asap|within \d+ (?:hours?|hrs?|minutes?|mins?|days?)|today only|last warning|final (?:notice|warning|reminder)|expires? (?:today|tonight|soon|in \d+)|time sensitive|limited time|before (?:it is|it's) too late|tonight at \d+)\b",
         "Urgency manipulation",
         "urgency",
         Severity.HIGH,
-        20,
+        22,
         "The message pressures the recipient to act immediately so they skip verifying the request.",
     ),
     (
-        r"\b(account (?:will be |has been )?(?:suspended|blocked|locked|frozen|deactivated|closed|terminated)|unauthorized access|suspicious activity detected)\b",
-        "Account suspension threat",
+        r"\b((?:account|card|debit card|credit card|wallet|upi|sim|number|connection|power|electricity|service|membership|subscription|access) (?:will be |has been |is )?(?:suspended|blocked|locked|frozen|deactivated|closed|terminated|disconnected|cut off|restricted|disabled|on hold|put on hold)|unauthorized (?:access|login|transaction|activity)|suspicious (?:activity|login|attempt|transaction)|compromised)\b",
+        "Account / service suspension threat",
         "urgency",
         Severity.HIGH,
-        22,
-        "Threatening sudden account lockouts is a classic social engineering tactic to induce panic.",
+        28,
+        "Threatening sudden account lockouts, SIM deactivation, or utility disconnection is a classic social engineering tactic to induce panic.",
     ),
     # Credential & OTP harvesting
     (
-        r"\b(otp|one[- ]time password|verification code|security code|pin number|cvv|card number|atm pin|net ?banking password|login credentials|reset your password|confirm your password)\b",
+        r"\b(otp|one[- ]time password|verification code|security code|auth(?:entication)? code|login code|6[- ]digit code|4[- ]digit code|pin number|cvv|cvc|card number|atm pin|net ?banking password|login credentials|reset your password|confirm your password|enter your password|share (?:the|your|this) code|send (?:me )?(?:the|your|this) code|tell me the (?:code|number))\b",
         "OTP / credential harvesting attempt",
         "credential",
         Severity.CRITICAL,
-        30,
-        "Legitimate banks and platforms never ask you to share OTPs, PINs, CVVs, or passwords via message or email.",
+        36,
+        "Legitimate banks and platforms never ask you to share OTPs, codes, PINs, CVVs, or passwords via message, call, or email.",
     ),
     (
-        r"\b(update (?:your )?kyc|kyc (?:expired|pending|mandatory|verification|update)|pan card|aadhaar|ssn|social security)\b",
+        r"\b(update (?:your )?kyc|kyc (?:expired|pending|mandatory|verification|update|suspended|incomplete)|re-?kyc|pan (?:card|update|link)|aadhaar|ssn|social security|verify your (?:identity|account|details|card|bank|wallet|email)|confirm your (?:details|identity|account|information|billing))\b",
         "Sensitive identity / KYC request",
         "credential",
         Severity.HIGH,
-        25,
-        "Requests to submit KYC, tax IDs, or government ID numbers through unsolicited links strongly indicate identity theft.",
+        30,
+        "Requests to submit KYC, tax IDs, government IDs, or personal details through unsolicited links strongly indicate identity theft.",
+    ),
+    # Utility / Telecom / Government / Legal / Digital Arrest scams
+    (
+        r"\b(electricity bill|power bill|unpaid bill|bill (?:is )?(?:overdue|pending|unpaid)|electricity (?:will be )?(?:disconnected|cut)|power (?:will be )?(?:disconnected|cut)|gas connection|water supply|e-?challan|traffic (?:fine|challan|violation)|fastag|income tax (?:notice|refund|department)|tax refund|court notice|arrest warrant|digital arrest|money laundering|cbi|narcotics|police case|legal action (?:will be )?taken|warrant issued|sim (?:will be )?blocked|5g upgrade|esim upgrade)\b",
+        "Authority / utility / legal intimidation scam",
+        "impersonation",
+        Severity.HIGH,
+        34,
+        "Impersonating government agencies, police, courts, telecoms, or utility providers to threaten disconnection or legal action is a widespread scam.",
+    ),
+    # Job / Task / Investment / Crypto scams
+    (
+        r"\b(part[- ]?time job|work from home|wfh job|earn (?:\$|rs\.?|inr)?\s?\d[\d,]*(?:\s*(?:per|a|/)?\s*(?:day|hr|hour|week|month))?|daily (?:income|payout|earning|profit)|like and subscribe|youtube task|telegram (?:task|group|channel)|simple task|guaranteed returns?|double your money|risk[- ]?free (?:profit|investment|trading)|crypto (?:signal|profit|giveaway|investment)|stock tips|join (?:our )?(?:whatsapp|telegram) (?:vip )?group|pre-?approved loan|instant loan|no credit check|0% interest|processing fee)\b",
+        "Job, task, loan, or investment scam lure",
+        "payment",
+        Severity.HIGH,
+        32,
+        "Unsolicited offers of easy daily income, paid online tasks, guaranteed investment returns, or instant loans are hallmarks of advance-fee and pig-butchering scams.",
     ),
     # Payment / prize scams
     (
-        r"\b(won a? ?(?:prize|lottery|jackpot|cash|iphone|reward)|congratulations!?\s*you(?:'ve| have)? (?:won|been selected)|claim your (?:prize|reward|bonus|refund)|unclaimed funds)\b",
+        r"\b(won a? ?(?:prize|lottery|jackpot|cash|iphone|car|reward|gift|bonus)|congratulations!?\s*you(?:'ve| have)? (?:won|been selected|been chosen)|claim your (?:prize|reward|bonus|refund|cashback|gift|free)|free (?:iphone|gift|voucher|cash|recharge|data)|lucky draw|lucky winner|unclaimed (?:funds|money|amount|balance|reward)|mystery box)\b",
         "Fake reward / lottery lure",
         "payment",
         Severity.HIGH,
-        26,
-        "Unexpected prize or lottery notifications exploit excitement to trick victims into paying fees or sharing personal data.",
+        32,
+        "Unexpected prize, cashback, or lottery notifications exploit excitement to trick victims into paying fees or sharing personal data.",
     ),
     (
-        r"\b(processing fee|customs fee|delivery fee|re-?delivery (?:fee|charge)|pay (?:rs\.?|inr|\$|usd|eur)?\s?\d+|send money|wire transfer|gift card|crypto|bitcoin|upi pin)\b",
-        "Suspicious payment request",
+        r"\b(processing fee|customs (?:fee|duty|charge|clearance)|delivery (?:fee|charge)|re-?delivery (?:fee|charge)|clearance fee|release fee|registration fee|pay (?:rs\.?|inr|\$|usd|eur|gbp)?\s?\d+|send (?:\$|rs\.?|inr|money|cash|payment)|transfer (?:money|funds|now)|wire transfer|gift card|google play card|apple card|itunes card|steam card|crypto|bitcoin|usdt|upi pin|scan (?:this |the )?qr|approve (?:the )?(?:payment|request|mandate)|payment (?:declined|failed|pending)|auto-?debit|renewal failed)\b",
+        "Suspicious payment / fee request",
         "payment",
         Severity.HIGH,
-        24,
-        "Unsolicited requests for fees, gift cards, crypto, or urgent transfers are strong indicators of financial fraud.",
+        30,
+        "Unsolicited requests for fees, gift cards, crypto, QR scans, UPI approvals, or urgent transfers are strong indicators of financial fraud.",
     ),
-    # Generic greeting / social engineering
+    # Delivery / Parcel scams
     (
-        r"\b(dear (?:customer|user|valued member|account holder|sir/madam)|kindly click|click the link below|tap here to verify|verify immediately)\b",
-        "Generic phishing phrasing",
+        r"\b((?:parcel|package|shipment|courier|order|delivery) (?:is )?(?:held|stuck|on hold|pending|delayed|undelivered|returned|waiting|cannot be delivered|could not be delivered|failed)|incomplete (?:address|delivery)|missing address|reschedule (?:your )?delivery|update (?:your )?(?:delivery )?address|customs hold|confiscated|illegal items? (?:found|in your parcel))\b",
+        "Fake parcel / delivery scam",
+        "social_engineering",
+        Severity.HIGH,
+        28,
+        "Scammers send fake delivery-failure or customs-hold messages to push victims onto phishing payment pages or into calling fake support numbers.",
+    ),
+    # Family / Emergency / Boss / Romance impersonation
+    (
+        r"\b((?:hi|hey|hello) (?:mom|mum|dad|mama|papa)|this is my new number|lost my phone|broke my phone|my phone (?:is |got )?(?:broken|stolen|lost)|stuck (?:at|in) (?:the airport|hospital|traffic|an emergency)|need (?:money|cash|help) urgently|don't tell (?:anyone|mom|dad)|keep this between us|can you buy (?:me )?(?:a )?gift card|are you (?:at your desk|available|free right now))\b",
+        "Personal / emergency impersonation scam",
+        "impersonation",
+        Severity.HIGH,
+        30,
+        "Messages claiming a lost phone, new number, or sudden emergency often impersonate friends, family, or executives to pressure quick transfers.",
+    ),
+    # Tech support / Remote access / Malware APK
+    (
+        r"\b(anydesk|teamviewer|quicksupport|rustdesk|remote access|screen share|download (?:this |the )?(?:app|apk|file)|\.apk\b|install (?:this |the )?(?:app|update)|virus (?:detected|found)|device (?:is )?(?:infected|hacked)|malware detected|call (?:microsoft|apple|tech) support|helpline number)\b",
+        "Remote access / malware / tech-support scam",
+        "credential",
+        Severity.CRITICAL,
+        36,
+        "Legitimate companies never ask you to install APK files or remote-access apps like AnyDesk/TeamViewer via an unsolicited message.",
+    ),
+    # Generic greeting / directive call-to-action
+    (
+        r"\b(dear (?:customer|user|valued (?:member|customer|user)|account holder|sir/madam|winner|applicant)|kindly (?:click|verify|update|pay|call|contact|submit|reply|check)|click (?:the link|here|below)|tap (?:the link|here)|open (?:the )?link|follow (?:the|this) link|verify immediately|call (?:us )?(?:immediately|now|urgently) (?:on|at))\b",
+        "Generic phishing phrasing / urgent CTA",
         "social_engineering",
         Severity.MEDIUM,
-        12,
-        "Generic salutations paired with directive call-to-action links are frequently used in mass phishing campaigns.",
+        18,
+        "Generic salutations paired with urgent directives to click links or call immediately are frequently used in mass phishing campaigns.",
     ),
 ]
 
@@ -225,6 +270,8 @@ def analyze_text_heuristics(
             urgency_score = min(100, urgency_score + weight * 2)
         elif cat == "credential":
             credential_score = min(100, credential_score + weight * 2)
+        elif cat == "impersonation":
+            impersonation_score = min(100, impersonation_score + weight * 2)
         elif cat == "payment":
             payment_score = min(100, payment_score + weight * 2)
         elif cat == "social_engineering":
@@ -280,10 +327,20 @@ def analyze_text_heuristics(
     if impersonated_org and total_score >= 25:
         impersonation_score = max(impersonation_score, 65)
 
-    # Legitimate warning language check (only if no critical threats exist)
+    # Legitimate warning language check (only if no critical threats, URLs, or suspicious phone CTAs exist)
     has_critical = any(ind.severity == Severity.CRITICAL for ind in indicators)
     has_legit_cue = bool(LEGIT_CUES.search(full_text))
-    if has_legit_cue and not urls and not has_critical and not pi_detected:
+    has_suspicious_phone_cta = bool(
+        phones and re.search(r"\b(call|whatsapp|contact|dial|sms)\b", full_text, re.IGNORECASE)
+    )
+    if (
+        has_legit_cue
+        and not urls
+        and not has_critical
+        and not pi_detected
+        and not has_suspicious_phone_cta
+        and total_score < 45
+    ):
         # Reduce false positives on genuine bank OTP/transaction notifications
         total_score = max(0, total_score - 25)
         credential_score = max(0, credential_score - 35)
@@ -335,8 +392,18 @@ def infer_threat_type(classification: Classification, indicators: List[RiskIndic
     names = " ".join(i.name.lower() for i in indicators)
     if "prompt injection" in names:
         return "Evasion / Prompt Injection"
+    if "remote access" in names or "malware" in names:
+        return "Tech Support / Malware Scam"
     if "otp" in names or "credential" in names or "kyc" in names:
         return "Credential Phishing"
+    if "authority" in names or "utility" in names or "legal" in names:
+        return "Authority / Utility Scam"
+    if "personal / emergency" in names:
+        return "Emergency Impersonation Scam"
+    if "job" in names or "investment" in names or "loan" in names:
+        return "Job / Investment Scam"
+    if "parcel" in names or "delivery" in names:
+        return "Parcel / Delivery Scam"
     if "reward" in names or "lottery" in names:
         return "Prize / Lottery Scam"
     if "payment" in names or "fee" in names:
@@ -412,16 +479,21 @@ def merge_deterministic_and_ai(
             "visual_findings": [],
         }
 
-    # Combine scores safely: if deterministic checks already found strong evidence,
-    # enforce a floor so the model cannot falsely declare it safe.
+    # Combine scores safely:
+    # - Never let the LLM downgrade strong deterministic evidence or prompt injections.
+    # - Never let a low/zero deterministic score dilute a scam caught by Gemini AI!
     if prompt_injection_detected:
         merged_score = max(det_score, ai_result.risk_score, 65)
     elif det_score >= 65:
-        merged_score = max(det_score, int(det_score * 0.6 + ai_result.risk_score * 0.4))
+        merged_score = max(det_score, ai_result.risk_score)
+    elif ai_result.risk_score >= 30:
+        # AI detected meaningful contextual fraud risk — do not drag it down toward 0.
+        merged_score = max(det_score, ai_result.risk_score)
     elif det_score >= 30:
-        merged_score = max(int(det_score * 0.45 + ai_result.risk_score * 0.55), min(ai_result.risk_score, 100))
+        # Deterministic checks found meaningful risk even if AI was lenient.
+        merged_score = max(int(det_score * 0.75 + ai_result.risk_score * 0.25), 30 if det_score >= 35 else 0)
     else:
-        merged_score = int(det_score * 0.3 + ai_result.risk_score * 0.7)
+        merged_score = max(det_score, ai_result.risk_score)
 
     merged_score = max(0, min(100, merged_score))
     classification = classify_score(merged_score)
