@@ -1,7 +1,10 @@
 import base64
+import io
 import json
 import re
 from typing import List, Optional, Tuple
+
+from PIL import Image
 
 from app.config import settings
 from app.models.schemas import GeminiStructuredOutput, RiskIndicator, Severity
@@ -91,6 +94,35 @@ def _validate_ai_output(raw_text: str) -> GeminiStructuredOutput:
     return GeminiStructuredOutput.model_validate(data)
 
 
+def _sanitize_error(exc: Exception) -> str:
+    """Return a concise, secret-safe error summary for diagnostics."""
+    msg = str(exc)
+    key = settings.gemini_api_key.strip()
+    if key and key in msg:
+        msg = msg.replace(key, "[REDACTED]")
+    msg = re.sub(r"AIza[0-9A-Za-z_-]{10,}", "[REDACTED]", msg)
+    msg = " ".join(msg.split())
+    if len(msg) > 180:
+        msg = msg[:180] + "..."
+    return f"{type(exc).__name__}: {msg}" if msg else type(exc).__name__
+
+
+def _optimize_image_for_vision(image_bytes: bytes, mime_type: str) -> Tuple[bytes, str]:
+    """Resize oversized screenshots so Gemini Vision responds quickly without losing text clarity."""
+    if len(image_bytes) <= 450_000:
+        return image_bytes, mime_type
+    try:
+        img = Image.open(io.BytesIO(image_bytes))
+        if img.mode not in ("RGB", "L"):
+            img = img.convert("RGB")
+        img.thumbnail((1600, 1600))
+        out = io.BytesIO()
+        img.save(out, format="JPEG", quality=85, optimize=True)
+        return out.getvalue(), "image/jpeg"
+    except Exception:
+        return image_bytes, mime_type
+
+
 def _create_client():
     from google import genai
 
@@ -123,11 +155,13 @@ def analyze_message_with_gemini(
             model=settings.gemini_model,
             input=prompt,
             system_instruction=SYSTEM_INSTRUCTION,
+            response_mime_type="application/json",
             store=False,
+            timeout=16.0,
         )
         return _validate_ai_output(interaction.output_text or ""), None
     except Exception as exc:
-        return None, f"Gemini analysis unavailable ({type(exc).__name__}). Fell back to deterministic heuristics."
+        return None, f"Gemini analysis unavailable ({_sanitize_error(exc)}). Fell back to deterministic heuristics."
 
 
 def analyze_url_with_gemini(
@@ -153,11 +187,13 @@ def analyze_url_with_gemini(
             model=settings.gemini_model,
             input=prompt,
             system_instruction=SYSTEM_INSTRUCTION,
+            response_mime_type="application/json",
             store=False,
+            timeout=16.0,
         )
         return _validate_ai_output(interaction.output_text or ""), None
     except Exception as exc:
-        return None, f"Gemini analysis unavailable ({type(exc).__name__}). Fell back to deterministic URL checks."
+        return None, f"Gemini analysis unavailable ({_sanitize_error(exc)}). Fell back to deterministic URL checks."
 
 
 def analyze_screenshot_with_gemini(
@@ -169,7 +205,8 @@ def analyze_screenshot_with_gemini(
     if not settings.has_gemini:
         return None, "GEMINI_API_KEY is not configured. Screenshot analyzed with OCR + text heuristics only."
 
-    b64_image = base64.b64encode(image_bytes).decode("utf-8")
+    opt_bytes, opt_mime = _optimize_image_for_vision(image_bytes, mime_type)
+    b64_image = base64.b64encode(opt_bytes).decode("utf-8")
     instruction_text = (
         "Examine this screenshot carefully for phishing, fake login pages, payment fraud requests, "
         "brand impersonation, misleading logos/UI, urgent banners, suspicious URLs, and fraudulent conversations. "
@@ -185,11 +222,13 @@ def analyze_screenshot_with_gemini(
             model=settings.gemini_model,
             input=[
                 {"type": "text", "text": instruction_text},
-                {"type": "image", "data": b64_image, "mime_type": mime_type},
+                {"type": "image", "data": b64_image, "mime_type": opt_mime},
             ],
             system_instruction=SYSTEM_INSTRUCTION,
+            response_mime_type="application/json",
             store=False,
+            timeout=25.0,
         )
         return _validate_ai_output(interaction.output_text or ""), None
     except Exception as exc:
-        return None, f"Gemini multimodal analysis unavailable ({type(exc).__name__}). Used OCR + heuristics fallback."
+        return None, f"Gemini Vision unavailable ({_sanitize_error(exc)}). Used OCR + heuristics fallback."

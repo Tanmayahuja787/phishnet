@@ -249,12 +249,12 @@ async def scan_screenshot(file: UploadFile = File(...)):
                 mime_type=mime_type,
                 ocr_text=ocr_text,
             ),
-            timeout=15.0,
+            timeout=28.0,
         )
     except asyncio.TimeoutError:
         ai_output, ai_warning = (
             None,
-            "Gemini Vision timed out after 15s. Showing OCR + heuristics fallback instead.",
+            "Gemini Vision timed out after 28s. Try a smaller screenshot or retry in a moment.",
         )
 
     combined_text = ocr_text
@@ -301,7 +301,7 @@ async def scan_screenshot(file: UploadFile = File(...)):
     )
 
     preview = combined_text[:180] if combined_text else f"Uploaded screenshot: {file.filename or 'image'}"
-    if ai_output is None and not ocr_text:
+    if ai_output is None and not ocr_text and not ai_warning:
         ai_warning = (
             "Neither local Tesseract OCR nor Gemini Vision API is configured. "
             "Configure GEMINI_API_KEY in backend/.env or install Tesseract to enable screenshot text extraction."
