@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+.env
+backend/.env
+backend/data/local_scans.json
+*.log
+
+# Node
+node_modules/
+dist/
+dist-ssr/
+*.local
+frontend/.env
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
