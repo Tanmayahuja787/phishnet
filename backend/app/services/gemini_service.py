@@ -155,7 +155,6 @@ def analyze_message_with_gemini(
             model=settings.gemini_model,
             input=prompt,
             system_instruction=SYSTEM_INSTRUCTION,
-            response_mime_type="application/json",
             store=False,
             timeout=16.0,
         )
@@ -187,7 +186,6 @@ def analyze_url_with_gemini(
             model=settings.gemini_model,
             input=prompt,
             system_instruction=SYSTEM_INSTRUCTION,
-            response_mime_type="application/json",
             store=False,
             timeout=16.0,
         )
@@ -225,7 +223,6 @@ def analyze_screenshot_with_gemini(
                 {"type": "image", "data": b64_image, "mime_type": opt_mime},
             ],
             system_instruction=SYSTEM_INSTRUCTION,
-            response_mime_type="application/json",
             store=False,
             timeout=25.0,
         )
